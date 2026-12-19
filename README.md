@@ -36,11 +36,12 @@ The project uses a self-contained vendor dependency model (no package manager re
 | **Multi-Tier Anti-Cheat Bypass** | Neutralizes CodeStage ACTk detectors, watchdogs, and abuse guards via 15 dynamic AOB signatures. | ✅ | Automatic |
 | **God Mode** | Real-time injection of Max HP, Attack Speed, Crit Chance, Crit Damage, Armor, Movement Speed, and Cast Speed across all heroes. | ✅ | Repeatable |
 | **Rune Unlocker** | Safely discovers, unlocks, and upgrades all runes to maximum levels without corrupting dictionary structures. | ✅ | Interactive |
+| **Cube Level Editor** | Resolves `zt.Cube` static fields via AOB signature and safely edits live Cube Level with ACTk hash validation. | ✅ | Interactive |
 | **Speedhack** | High-precision engine delta time scaler injected via MinHook DLL, strictly caller-scoped to `UnityPlayer.dll`. | ✅ | Toggle |
 | **EXP Multiplier** | Real-time hero EXP rate modification using decrypted ACTk primitives. | ✅ | Interactive |
 
 ### Architecture & Technical Capabilities
-- **AOB Signatures:** Centralized C++ registry of 22 unique function signatures in `Signatures.h` with masked RIP-relative displacements and branch offsets.
+- **AOB Signatures:** Centralized C++ registry of 23 unique function signatures in `Signatures.h` with masked RIP-relative displacements and branch offsets.
 - **Centralized Struct Offsets:** Single source of truth for all IL2CPP container headers (`List`, `Array`, `Dictionary`, `String`) and game class fields in `Il2CppOffsets.h`.
 - **Zero Package Manager Dependencies:** Completely self-contained within `src/vendor/` (`MinHook`, `Dear ImGui`, `GLFW`). No `vcpkg` required.
 - **Unified 1-Command Update Pipeline:** Automatically scans Steam build updates, checks signatures, validates struct offsets, and compiles binaries via `./scripts/update`.

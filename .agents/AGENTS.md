@@ -67,7 +67,7 @@ The project consists of two interacting components:
 ### `src/core/` — Memory Management & IL2CPP Primitives
 * [ProcessMemory.h](../src/core/ProcessMemory.h): Win32 process attachment, safe RPM/WPM wrappers, virtual memory region queries (`VirtualQueryEx`), module base address and size lookup.
 * [AOBScanner.h](../src/core/AOBScanner.h): High-performance parallelized memory scanning engine (`ScanModulePattern`, `ScanStrided`, `ScanAligned`, `ScanObscuredLong`, `ScanObscuredDouble`, `Scan`). Uses 1 MB chunk pools across worker threads.
-* [Signatures.h](../src/core/Signatures.h): Centralized C++ registry of all 22  AOB signatures and fallback RVAs generated from `config.json` (AntiCheat detectors, `Time.set_timeScale`, `StageManager`, `SaveManager`, and `PlayerSaveData`).
+* [Signatures.h](../src/core/Signatures.h): Centralized C++ registry of all 23 AOB signatures and fallback RVAs generated from `config.json` (AntiCheat detectors, `Time.set_timeScale`, `StageManager`, `SaveManager`, `PlayerSaveData`, and `Cube_GetLevel`).
 * [Il2CppOffsets.h](../src/core/Il2CppOffsets.h): Centralized single source of truth for ALL struct member offsets and IL2CPP container structures (`Il2CppListOffsets`, `Il2CppArrayOffsets`, `Il2CppDictOffsets`, `Il2CppStringOffsets`).
 * [Il2CppListReader.h](../src/core/Il2CppListReader.h) & [Il2CppDictionaryReader.h](../src/core/Il2CppDictionaryReader.h): Generic IL2CPP collection readers consuming centralized container layout constants from `Il2CppOffsets.h`.
 * [Il2CppStatDictionary.h](../src/core/Il2CppStatDictionary.h): Reads and parses `Dictionary<StatType, float>` for hero attributes using centralized `Il2CppDictOffsets` and `Il2CppArrayOffsets`.
@@ -75,6 +75,7 @@ The project consists of two interacting components:
 
 ### `src/features/` — Game Modifications
 * [AntiCheatBypass.h](../src/features/AntiCheatBypass.h): Multi-tiered bypass engine neutralizing detector entrypoints in `GameAssembly.dll` using `RET (0xC3)` or `xor eax, eax; ret (31 C0 C3)`. Dynamically resolves targets via  AOB patterns in `Signatures.h` with RVA fallback.
+* [CubeLevelEditor.h](../src/features/CubeLevelEditor.h) / [.cpp](../src/features/CubeLevelEditor.cpp): Resolves `zt.Cube` static fields from `Cube_GetLevel` AOB and atomically edits Cube Level / EXP using ACTk v6.8.0 codecs.
 * [ExpMultiplier.h](../src/features/ExpMultiplier.h) / [.cpp](../src/features/ExpMultiplier.cpp): Applies EXP multiplier to heroes, utilizing cached hero addresses.
 * [GodMode.h](../src/features/GodMode.h): Overwrites stat values (Damage, HP, Crit Chance, Attack Speed, Movement Speed, Range) across all heroes.
 * [RuneUnlocker.h](../src/features/RuneUnlocker.h) / [.cpp](../src/features/RuneUnlocker.cpp): Unlocks and maxes rune levels based on `PlayerDataFinder` scan results and `RuneSaveDataOffsets`.
@@ -92,7 +93,7 @@ The project consists of two interacting components:
 ## 5. Reverse Engineering Boundaries & Core Conventions
 
 1. **Centralized Signatures vs Centralized Struct Offsets:**
-   * **Executable Methods & Hooks:** All function signatures and detector entrypoints are centralized in [config.json](file://config.json) / [Signatures.h](../src/core/Signatures.h) using  AOB signatures with masked RIP displacements and branch targets (22 targets).
+   * **Executable Methods & Hooks:** All function signatures and detector entrypoints are centralized in [config.json](file://config.json) / [Signatures.h](../src/core/Signatures.h) using AOB signatures with masked RIP displacements and branch targets (23 targets).
    * **Data Structures & Field Offsets:** All class field offsets and IL2CPP container structures are strictly centralized in [Il2CppOffsets.h](../src/core/Il2CppOffsets.h) and synchronized with `config.json` via [validate_offsets.py](file://resources/tools/validate_offsets.py).
    * **No Decentralized Offsets:** Feature readers (`Il2CppStatDictionary.h`, `Il2CppDictionaryReader.h`, `Il2CppListReader.h`) must NEVER declare local duplicate offsets; all container and field offsets route through `Il2CppOffsets.h`.
 2. **Rune Dictionary Scanning Invariant:**

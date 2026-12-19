@@ -31,7 +31,7 @@ void CheetosGUI::Run()
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 
   std::string windowTitle = std::string("TBH-Cheetos ") + APP_VERSION;
-  GLFWwindow* window      = glfwCreateWindow(500, 600, windowTitle.c_str(), nullptr, nullptr);
+  GLFWwindow* window      = glfwCreateWindow(500, 680, windowTitle.c_str(), nullptr, nullptr);
   if (window == nullptr)
     return;
 
@@ -132,6 +132,10 @@ void CheetosGUI::DrawUI()
       m_playerDataAddr = 0;
       m_heroFinder.ClearCache();
       m_antiCheat.Reset();
+      {
+        std::lock_guard<std::mutex> lock(m_cubeMutex);
+        m_cubeLevelEditor.Reset();
+      }
       AddLog("[System] Detached from game.");
     }
   }
@@ -142,6 +146,10 @@ void CheetosGUI::DrawUI()
       if (m_mem.AttachByName(L"TaskBarHero.exe")) {
         m_playerDataAddr = 0;  // Clear stale pointers
         m_heroFinder.ClearCache();
+        {
+          std::lock_guard<std::mutex> lock(m_cubeMutex);
+          m_cubeLevelEditor.Reset();
+        }
         AddLog("[System] Attached successfully.");
 
         // Re-apply essential patches to new process
@@ -151,6 +159,9 @@ void CheetosGUI::DrawUI()
         // Sync current UI state with the game
         SetSpeedhackEnable(m_speedhackEnabled);
         SetSpeedhack(m_speedValue);
+
+        // Read live Cube Level in background
+        RefreshCubeAsync(true);
       }
       else {
         AddLog("[System] Failed to attach. Is the game running?");
@@ -421,6 +432,67 @@ void CheetosGUI::DrawUI()
   }
   ImGui::Spacing();
 
+  // ---- Cube Level Editor Section ----
+  ImGui::Text("Cube Level Editor");
+  ImGui::Separator();
+
+  bool    cubeReady    = false;
+  int32_t cubeCurrent  = 0;
+  float   cubeExp      = 0.0f;
+  int32_t cubeMaxLevel = 100;
+  {
+    std::lock_guard<std::mutex> lock(m_cubeMutex);
+    cubeReady    = m_cubeLevelEditor.IsReady();
+    cubeCurrent  = m_cubeLevelEditor.GetCurrentLevel();
+    cubeExp      = m_cubeLevelEditor.GetCurrentExp();
+    cubeMaxLevel = m_cubeLevelEditor.GetMaxLevel();
+  }
+
+  int pendingTarget = m_pendingCubeTarget.exchange(-1);
+  if (pendingTarget >= 1) {
+    m_targetCubeLevel = pendingTarget;
+  }
+
+  if (m_targetCubeLevel < 1)
+    m_targetCubeLevel = 1;
+  if (m_targetCubeLevel > cubeMaxLevel)
+    m_targetCubeLevel = cubeMaxLevel;
+
+  if (m_isCubeRefreshing) {
+    ImGui::TextColored(ImVec4(1, 1, 0, 1), "Status: Reading Cube Level...");
+  }
+  else if (cubeReady) {
+    ImGui::Text("Current Level: %d / %d  (EXP: %.1f)", cubeCurrent, cubeMaxLevel, cubeExp);
+  }
+  else {
+    ImGui::TextDisabled("Current Level: Not scanned");
+  }
+
+  ImGui::SameLine();
+  ImGui::TextDisabled("(?)");
+  if (ImGui::IsItemHovered()) {
+    RenderTooltip(
+      "After set your cube level,\n"
+      "restart the cheetos and the game to trigger Steam Cloud Sync.\n"
+      "then relog."
+    );
+  }
+
+  ImGui::SetNextItemWidth(250);
+  ImGui::SliderInt("Target Cube Level", &m_targetCubeLevel, 1, cubeMaxLevel);
+
+  ImGui::BeginDisabled(!isAttached || m_isCubeRefreshing);
+  if (ImGui::Button("Refresh", ImVec2(80, 20))) {
+    RefreshCubeAsync(false);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Apply Level", ImVec2(100, 20))) {
+    std::lock_guard<std::mutex> lock(m_cubeMutex);
+    AddLog(m_cubeLevelEditor.SetCubeLevel(m_targetCubeLevel, true));
+  }
+  ImGui::EndDisabled();
+  ImGui::Spacing();
+
   // ---- Speedhack Section ----
   ImGui::Text("Speedhack");
   ImGui::Separator();
@@ -666,4 +738,28 @@ void CheetosGUI::RestoreOriginalStats()
   );
   m_statBackups.clear();
   m_godModeActive = false;
+}
+
+void CheetosGUI::RefreshCubeAsync(bool syncTargetLevel)
+{
+  if (!m_mem.IsAttached() || m_isCubeRefreshing.exchange(true))
+    return;
+
+  std::thread([this, syncTargetLevel]() {
+    std::string msg;
+    bool        ok       = false;
+    int32_t     curLevel = 90;
+    {
+      std::lock_guard<std::mutex> lock(m_cubeMutex);
+      ok       = m_cubeLevelEditor.Refresh(&msg);
+      curLevel = m_cubeLevelEditor.GetCurrentLevel();
+    }
+    if (ok && syncTargetLevel) {
+      m_pendingCubeTarget.store(curLevel);
+    }
+    if (!msg.empty()) {
+      PostLogFromThread(msg);
+    }
+    m_isCubeRefreshing = false;
+  }).detach();
 }

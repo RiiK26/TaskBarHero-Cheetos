@@ -2,6 +2,7 @@
 #include "../core/ProcessMemory.h"
 #include "../features/GodMode.h"
 #include "features/AntiCheatBypass.h"
+#include "features/CubeLevelEditor.h"
 #include "features/ExpMultiplier.h"
 #include "features/RuneUnlocker.h"
 #include "scanner/HeroFinder.h"
@@ -29,6 +30,7 @@ public:
       m_godMode(mem),
       m_runeUnlocker(mem),
       m_antiCheat(mem),
+      m_cubeLevelEditor(mem),
       m_expMultiplier(mem),
       m_heroFinder(mem),
       m_playerFinder(mem)
@@ -50,11 +52,13 @@ private:
 
   void SaveOriginalStats(const std::vector<HeroResult>& heroes);
   void RestoreOriginalStats();
+  void RefreshCubeAsync(bool syncTargetLevel = false);
 
   ProcessMemory&   m_mem;
   GodMode          m_godMode;
   RuneUnlocker     m_runeUnlocker;
   AntiCheatBypass  m_antiCheat;
+  CubeLevelEditor  m_cubeLevelEditor;
   ExpMultiplier    m_expMultiplier;
   HeroFinder       m_heroFinder;
   PlayerDataFinder m_playerFinder;
@@ -64,6 +68,12 @@ private:
 
   // Runes State
   std::atomic<bool> m_isRuneScanning{false};
+
+  // Cube Level State
+  std::atomic<bool> m_isCubeRefreshing{false};
+  std::atomic<int>  m_pendingCubeTarget{-1};
+  std::mutex        m_cubeMutex;
+  int               m_targetCubeLevel = 90;
 
   // UI State
   float             m_expMultiplierValue = 99999.0f;

@@ -113,6 +113,14 @@ struct CubeLevelSaveDataOffsets
   static constexpr int32_t Exp   = 0x14;  // @[CubeLevelSaveData.Exp] [UNCHANGED]
 };
 
+// Runtime zt.Cube static_fields layout (resolved via Cube_GetLevel / zt.Cube.lep)
+struct CubeStaticOffsets
+{
+  static constexpr int32_t CubeLevel    = 0x268;  // ObscuredInt (zt.Cube.bwlw)
+  static constexpr int32_t CubeExp      = 0x278;  // ObscuredFloat (zt.Cube.bwlx)
+  static constexpr int32_t MaxCubeLevel = 0x2C4;  // int (zt.Cube.bwmh, runtime cap: 100)
+};
+
 // CubeRecipeSaveData (TypeDefIndex: 1337)
 struct CubeRecipeSaveDataOffsets
 {
@@ -166,6 +174,7 @@ struct ERecipeType
   static constexpr int32_t EXTRACTION  = 7;
   static constexpr int32_t NONE        = 8;
   static constexpr int32_t CORROSION   = 9;
+  static constexpr int32_t ATTUNEMENT  = 10;
 };
 
 // we.ux.BoxData struct (TypeDefIndex: 927)
@@ -186,6 +195,12 @@ struct SerializedBoxDataOffsets
 // =========================================================================
 // IL2CPP Generic Container Offsets
 // =========================================================================
+
+// Standard IL2CPP TypeInfo (Il2CppClass) metadata layout
+struct Il2CppTypeInfoOffsets
+{
+  static constexpr int32_t StaticFields = 0xB8;  // void* static_fields
+};
 
 // Standard IL2CPP List<T> layout
 struct Il2CppListOffsets

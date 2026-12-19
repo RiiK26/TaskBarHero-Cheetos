@@ -43,24 +43,17 @@
  *   ACTkByte8 hiddenValueOldByte8; // offset +0x20 (8 bytes)
  *   Total: 0x28 (40 bytes)
  *
- * Encryption: hiddenValue = plainValue XOR currentCryptoKey
- *   - ObscuredLong.xzk(a, b)  = a ^ b     (RVA: 0x6D33F0)
- *   - ObscuredLong.xzl(a, b)  = a ^ b     (RVA: 0x6D3400)
- *   - ObscuredInt.xyr(a, b)   = a ^ b     (RVA: 0x6DA610)
- *   - ObscuredFloat uses int XOR via union
- *   - ObscuredDouble uses long XOR via union
+ * Encryption (TaskBarHero v1.4.0 / ACTk v6.8.0):
+ *   - ObscuredInt:   hidden = (plain ^ key) + key;  decrypt = (hidden - key) ^ key
+ *   - ObscuredFloat: hidden = SwapBytes1And2(floatBits ^ key)
+ *   - ObscuredLong:  hidden = plain ^ key (legacy)
+ *   - ObscuredDouble: hidden = bits ^ key (legacy)
  *
- * Hash validation:
- *   - For long:  hash = (int)(value ^ (value >> 32))  [.NET Int64.GetHashCode()]
- *   - For int:   hash = value                         [.NET Int32.GetHashCode()]
- *   - For float: hash = BitConverter.ToInt32(bytes)    [float -> int bits]
- *   - For double: hash = (int)(bits ^ (bits >> 32))   [double -> long bits -> hash]
- *
- *   xzr(long value, int hash) checks if hash matches expected.
- *   xzs(long value) generates and stores the hash.
- *
- * When ObscuredCheatingDetector is active, it calls xlj() which invokes
- * ysh<T>() to compare fakeValue with the decrypted value and the hash.
+ * Hash validation (v1.4.0 ACTk v6.8.0):
+ *   - ObscuredInt / ObscuredFloat: modified 32-bit FNV-1a over the 4 value bytes
+ *       init = 0x811C9DC6, prime = 0x01000192, final |= 1
+ *   - ObscuredLong:   (int)(value ^ (value >> 32))
+ *   - ObscuredDouble: (int)(bits ^ (bits >> 32))
  * ========================================================================= */
 
 namespace ObscuredOffsets
@@ -107,24 +100,38 @@ namespace ObscuredOffsets
 }  // namespace ObscuredOffsets
 
 /* -----------------------------------------------------------------------
- * Hash computation — mirrors .NET GetHashCode() for each type
+ * Hash & cipher helpers — verified against TaskBarHero v1.4.0 (ACTk v6.8.0)
  * ----------------------------------------------------------------------- */
+
+// ACTk v6.8.0 modified FNV-1a 32-bit hash (used by ObscuredInt & ObscuredFloat)
+inline int32_t ComputeObscuredFnvHash32(uint32_t bits)
+{
+  uint32_t h = 0x811C9DC6u;
+  h          = (h ^ (bits & 0xFFu)) * 0x01000192u;
+  h          = (h ^ ((bits >> 8) & 0xFFu)) * 0x01000192u;
+  h          = (h ^ ((bits >> 16) & 0xFFu)) * 0x01000192u;
+  h          = (h ^ ((bits >> 24) & 0xFFu)) * 0x01000192u;
+  return static_cast<int32_t>(h | 1u);
+}
+
+// ACTk v6.8.0 byte shuffle for ObscuredFloat (swaps byte 1 and byte 2)
+inline uint32_t SwapObscuredFloatBytes(uint32_t v)
+{
+  return (v & 0xFF0000FFu) | ((v & 0x00FF0000u) >> 8) | ((v & 0x0000FF00u) << 8);
+}
 
 // .NET Int64.GetHashCode(): return (int)(value ^ (value >> 32));
 inline int32_t ComputeObscuredLongHash(int64_t value) { return (int32_t) (value ^ (value >> 32)); }
 
-// .NET Int32.GetHashCode(): return value;
-inline int32_t ComputeObscuredIntHash(int32_t value) { return value; }
+// ObscuredInt hash (v1.4.0 ACTk FNV-1a)
+inline int32_t ComputeObscuredIntHash(int32_t value) { return ComputeObscuredFnvHash32(static_cast<uint32_t>(value)); }
 
-// .NET Single.GetHashCode(): int bits = *(int*)&value; return bits;
-// But if value == 0, returns 0 (handles -0.0f)
+// ObscuredFloat hash (v1.4.0 ACTk FNV-1a over IEEE-754 float bits)
 inline int32_t ComputeObscuredFloatHash(float value)
 {
-  if (value == 0.0f)
-    return 0;
-  int32_t bits;
-  std::memcpy(&bits, &value, sizeof(int32_t));
-  return bits;
+  uint32_t bits = 0;
+  std::memcpy(&bits, &value, sizeof(uint32_t));
+  return ComputeObscuredFnvHash32(bits);
 }
 
 // .NET Double.GetHashCode(): long bits = *(long*)&value; return (int)(bits ^ (bits >> 32));
@@ -241,105 +248,124 @@ public:
   }
 
   // =====================================================================
-  // ObscuredInt
+  // ObscuredInt (ACTk v6.8.0: hidden = (plain ^ key) + key)
   // =====================================================================
 
   std::optional<ObscuredIntResult> ReadObscuredInt(uintptr_t addr) const
   {
-    auto hash   = m_mem.ReadInt32(addr + ObscuredOffsets::Int::Hash);
-    auto hidden = m_mem.ReadInt32(addr + ObscuredOffsets::Int::Hidden);
-    auto key    = m_mem.ReadInt32(addr + ObscuredOffsets::Int::CryptoKey);
-    auto fake   = m_mem.ReadInt32(addr + ObscuredOffsets::Int::FakeValue);
-
-    if (!hash || !hidden || !key || !fake)
-      return std::nullopt;
-
-    ObscuredIntResult r;
-    r.hash           = *hash;
-    r.hiddenValue    = *hidden;
-    r.cryptoKey      = *key;
-    r.fakeValue      = *fake;
-    r.decryptedValue = *hidden ^ *key;
-    r.hashValid      = (*hash == ComputeObscuredIntHash(r.decryptedValue));
-    return r;
-  }
-
-  bool WriteObscuredInt(uintptr_t addr, int32_t newValue) const
-  {
-    auto key = m_mem.ReadInt32(addr + ObscuredOffsets::Int::CryptoKey);
-    if (!key)
-      return false;
-
-    struct
+    struct RawObscuredInt
     {
       int32_t hash;
       int32_t hidden;
       int32_t key;
       int32_t fake;
-    } data;
+    } raw{};
+
+    if (!m_mem.ReadBytes(addr, &raw, sizeof(raw)))
+      return std::nullopt;
+
+    uint32_t uHidden = static_cast<uint32_t>(raw.hidden);
+    uint32_t uKey    = static_cast<uint32_t>(raw.key);
+    int32_t  plain   = static_cast<int32_t>((uHidden - uKey) ^ uKey);
+
+    ObscuredIntResult r;
+    r.hash           = raw.hash;
+    r.hiddenValue    = raw.hidden;
+    r.cryptoKey      = raw.key;
+    r.fakeValue      = raw.fake;
+    r.decryptedValue = plain;
+    r.hashValid      = (raw.hash == ComputeObscuredIntHash(plain));
+    return r;
+  }
+
+  bool WriteObscuredInt(uintptr_t addr, int32_t newValue) const
+  {
+    auto existing = ReadObscuredInt(addr);
+    if (!existing)
+      return false;
+
+    uint32_t uKey = static_cast<uint32_t>(existing->cryptoKey);
+    if (uKey == 0)
+      uKey = 0x44444444u;  // Non-zero key prevents ACTk uninitialized-struct reset
+
+    uint32_t uVal = static_cast<uint32_t>(newValue);
+
+    struct RawObscuredInt
+    {
+      int32_t hash;
+      int32_t hidden;
+      int32_t key;
+      int32_t fake;
+    } data{};
 
     data.hash   = ComputeObscuredIntHash(newValue);
-    data.hidden = newValue ^ *key;
-    data.key    = *key;
-    data.fake   = newValue;
+    data.hidden = static_cast<int32_t>((uVal ^ uKey) + uKey);
+    data.key    = static_cast<int32_t>(uKey);
+    // Preserve fakeValue == 0 when ObscuredCheatingDetector is inactive
+    data.fake = (existing->fakeValue == 0 && existing->decryptedValue != 0) ? 0 : newValue;
 
     return m_mem.WriteBytes(addr, &data, sizeof(data));
   }
 
   // =====================================================================
-  // ObscuredFloat
+  // ObscuredFloat (ACTk v6.8.0: hidden = SwapBytes1And2(bits ^ key))
   // =====================================================================
 
   std::optional<ObscuredFloatResult> ReadObscuredFloat(uintptr_t addr) const
   {
-    auto hash   = m_mem.ReadInt32(addr + ObscuredOffsets::Float::Hash);
-    auto hidden = m_mem.ReadInt32(addr + ObscuredOffsets::Float::Hidden);
-    auto key    = m_mem.ReadInt32(addr + ObscuredOffsets::Float::CryptoKey);
+    struct RawObscuredFloat
+    {
+      int32_t hash;
+      int32_t hidden;
+      int32_t key;
+      float   fake;
+    } raw{};
 
-    if (!hash || !hidden || !key)
+    if (!m_mem.ReadBytes(addr, &raw, sizeof(raw)))
       return std::nullopt;
 
-    // Read fakeValue as float
-    float fakeValue = 0.0f;
-    auto  fakeBytes = m_mem.ReadInt32(addr + ObscuredOffsets::Float::FakeValue);
-    if (fakeBytes)
-      std::memcpy(&fakeValue, &*fakeBytes, sizeof(float));
-
-    // Decrypt: XOR the int representations, then reinterpret as float
-    int32_t decryptedBits = *hidden ^ *key;
-    float   decrypted;
+    uint32_t decryptedBits = SwapObscuredFloatBytes(static_cast<uint32_t>(raw.hidden)) ^ static_cast<uint32_t>(raw.key);
+    float    decrypted     = 0.0f;
     std::memcpy(&decrypted, &decryptedBits, sizeof(float));
 
     ObscuredFloatResult r;
-    r.hash           = *hash;
-    r.hiddenValue    = *hidden;
-    r.cryptoKey      = *key;
-    r.fakeValue      = fakeValue;
+    r.hash           = raw.hash;
+    r.hiddenValue    = raw.hidden;
+    r.cryptoKey      = raw.key;
+    r.fakeValue      = raw.fake;
     r.decryptedValue = decrypted;
-    r.hashValid      = (*hash == ComputeObscuredFloatHash(decrypted));
+    r.hashValid      = (raw.hash == ComputeObscuredFloatHash(decrypted));
     return r;
   }
 
   bool WriteObscuredFloat(uintptr_t addr, float newValue) const
   {
-    auto key = m_mem.ReadInt32(addr + ObscuredOffsets::Float::CryptoKey);
-    if (!key)
+    auto existing = ReadObscuredFloat(addr);
+    if (!existing)
       return false;
 
-    int32_t newValueBits;
-    std::memcpy(&newValueBits, &newValue, sizeof(int32_t));
-    int32_t newHidden = newValueBits ^ *key;
-    int32_t newHash   = ComputeObscuredFloatHash(newValue);
+    uint32_t uKey = static_cast<uint32_t>(existing->cryptoKey);
+    if (uKey == 0)
+      uKey = 0x44444444u;
 
-    // Write fakeValue as float (raw int32 copy)
-    int32_t fakeAsInt;
-    std::memcpy(&fakeAsInt, &newValue, sizeof(int32_t));
+    uint32_t newValueBits = 0;
+    std::memcpy(&newValueBits, &newValue, sizeof(uint32_t));
 
-    bool ok = true;
-    ok &= m_mem.WriteInt32(addr + ObscuredOffsets::Float::Hidden, newHidden);
-    ok &= m_mem.WriteInt32(addr + ObscuredOffsets::Float::FakeValue, fakeAsInt);
-    ok &= m_mem.WriteInt32(addr + ObscuredOffsets::Float::Hash, newHash);
-    return ok;
+    struct RawObscuredFloat
+    {
+      int32_t hash;
+      int32_t hidden;
+      int32_t key;
+      float   fake;
+    } data{};
+
+    data.hash   = ComputeObscuredFloatHash(newValue);
+    data.hidden = static_cast<int32_t>(SwapObscuredFloatBytes(newValueBits ^ uKey));
+    data.key    = static_cast<int32_t>(uKey);
+    data.fake   = (existing->fakeValue == 0.0f && existing->decryptedValue != 0.0f) ? 0.0f : newValue;
+
+    // Atomic 16-byte write to avoid AntiCheat race conditions
+    return m_mem.WriteBytes(addr, &data, sizeof(data));
   }
 
   // =====================================================================

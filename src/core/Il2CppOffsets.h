@@ -126,7 +126,7 @@ struct CubeRecipeSaveDataOffsets
 // =========================================================================
 struct StageManagerOffsets
 {
-  static constexpr int32_t HeroList = 0x170;   // @[StageManager.HeroList] [CHANGED]
+  static constexpr int32_t HeroList = 0x170;  // @[StageManager.HeroList] [CHANGED]
   static constexpr int32_t OnGetBox = 0x258;  // @[StageManager.OnGetBox] [CHANGED]
 };
 

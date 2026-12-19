@@ -49,7 +49,7 @@ struct Il2CppOffsets
 
   // vh derived class — confirmed
   static constexpr int32_t Vh_HeroInfoDataRef = 0x30;  // @[wg.HeroInfoDataRef] [UNCHANGED]
-  static constexpr int32_t Vh_HeroBackRef     = 0x88;  // @[wg.HeroBackRef] [UNCHANGED]
+  static constexpr int32_t Vh_HeroBackRef     = 0x90;  // @[wg.HeroBackRef] [CHANGED]
 
   // ze stat container - confirmed
   static constexpr int32_t Ze_StatsDictA = 0x18;  // @[StatContainer.StatsDictA] [UNCHANGED]
@@ -74,13 +74,13 @@ struct PlayerSaveDataOffsets
   static constexpr int32_t CommonSaveData     = 0x10;  // @[PlayerSaveData.commonSaveData] [UNCHANGED]
   static constexpr int32_t SettingSaveData    = 0x18;  // @[PlayerSaveData.settingSaveData] [UNCHANGED]
   static constexpr int32_t BoxData            = 0x20;  // @[PlayerSaveData.BoxBucketUseBoxList] [UNCHANGED]
-  static constexpr int32_t CurrencySaveDatas  = 0x60;  // @[PlayerSaveData.currenySaveDatas] [UNCHANGED]
-  static constexpr int32_t HeroSaveDatas      = 0x68;  // @[PlayerSaveData.heroSaveDatas] [UNCHANGED]
-  static constexpr int32_t AttributeSaveDatas = 0x78;  // @[PlayerSaveData.attributeSaveDatas] [UNCHANGED]
-  static constexpr int32_t PetSaveData        = 0x80;  // @[PlayerSaveData.PetSaveData] [UNCHANGED]
-  static constexpr int32_t RuneSaveData       = 0x88;  // @[PlayerSaveData.RuneSaveData] [UNCHANGED]
-  static constexpr int32_t InventorySaveDatas = 0x90;  // @[PlayerSaveData.inventorySaveDatas] [UNCHANGED]
-  static constexpr int32_t CubeSaveLevelData  = 0xB8;  // @[PlayerSaveData.cubeSaveLevelData] [UNCHANGED]
+  static constexpr int32_t CurrencySaveDatas  = 0x80;  // @[PlayerSaveData.currenySaveDatas] [CHANGED]
+  static constexpr int32_t HeroSaveDatas      = 0x88;  // @[PlayerSaveData.heroSaveDatas] [CHANGED]
+  static constexpr int32_t AttributeSaveDatas = 0x98;  // @[PlayerSaveData.attributeSaveDatas] [CHANGED]
+  static constexpr int32_t PetSaveData        = 0xA0;  // @[PlayerSaveData.PetSaveData] [CHANGED]
+  static constexpr int32_t RuneSaveData       = 0xA8;  // @[PlayerSaveData.RuneSaveData] [CHANGED]
+  static constexpr int32_t InventorySaveDatas = 0xB0;  // @[PlayerSaveData.inventorySaveDatas] [CHANGED]
+  static constexpr int32_t CubeSaveLevelData  = 0xE8;  // @[PlayerSaveData.cubeSaveLevelData] [CHANGED]
 };
 
 // HeroSaveData (TypeDefIndex: 1258)
@@ -126,8 +126,8 @@ struct CubeRecipeSaveDataOffsets
 // =========================================================================
 struct StageManagerOffsets
 {
-  static constexpr int32_t HeroList = 0x68;   // @[StageManager.HeroList] [UNCHANGED]
-  static constexpr int32_t OnGetBox = 0x148;  // @[StageManager.OnGetBox] [UNCHANGED]
+  static constexpr int32_t HeroList = 0x170;   // @[StageManager.HeroList] [CHANGED]
+  static constexpr int32_t OnGetBox = 0x258;  // @[StageManager.OnGetBox] [CHANGED]
 };
 
 // EBoxType values (TypeDefIndex: 1006)

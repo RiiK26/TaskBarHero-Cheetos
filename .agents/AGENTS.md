@@ -25,7 +25,7 @@ The project consists of two interacting components:
 * **Source Tree:** `src/` (`core/`, `features/`, `scanner/`, `ui/`, `vendor/`)
 * **Vendor Dependencies:** `src/vendor/` (`imgui/`, `minhook/`, `glfw/`)
 * **Automation Scripts:** `scripts/` (`update`, `launch_linux.sh`, `launch.bat`)
-* **Workflows:** `.agents/workflows/` (`update.md`)
+* **Skills:** `.agents/skills/` (`update/SKILL.md`)
 
 ### Game Installation & Runtime Paths (`<GameDir>`)
 * **Default Steam Common Folder:**
@@ -98,8 +98,8 @@ The project consists of two interacting components:
 2. **Rune Dictionary Scanning Invariant:**
    * In [PlayerDataFinder.cpp](../src/scanner/PlayerDataFinder.cpp), keep the rune count range check:
      ```cpp
-     // Total runes history during update: 197 -> 241 -> 248 -> 253
-     if (val >= 248 && val <= 260)
+     // Total runes history during update: 197 -> 241 -> 248 -> 253 -> 262
+     if (val >= 253 && val <= 270)
      ```
    * Preserve the strict 5-entry inner dictionary verification (`validInnerCount == 5`). Never loosen this validation or drop key `0` during dictionary parsing; doing so allows false-positive candidate dictionaries to corrupt rune data.
 3. **Speedhack Scope Boundary (CRITICAL):**
@@ -129,4 +129,4 @@ The project consists of two interacting components:
 | :--- | :--- | :--- | :--- | :--- |
 | **Error 401** | `BadUnauthorizedException` during stage clear / cloud save | Sped-up `GetSystemTimeAsFileTime` advanced `DateTime.UtcNow` past the 24h JWT token lifetime. | Intercept only `UnityPlayer.dll` in `speedhack.cpp`; do not hook calendar APIs. | [error_401_speedhack_analysis.md](../resources/docs/error_401_speedhack_analysis.md) |
 | **Error 0** | `ConnectionError` (No response from server) during box claiming | Sped-up QPC collapsed `UnityWebRequest` timeout window (5s passed in <250ms); backend rate-limited rapid requests. | Lower speedhack to 1x–3x during batch box claims; patch `StageBoxRequestAbuseGuard.hug`. | [error_0_connection_error_analysis.md](../resources/docs/error_0_connection_error_analysis.md) |
-| **Corrupted Rune Data** | Rune scan succeeds quickly but displays wrong rune levels | Loosened dictionary validation or dropped dictionary key `0`. | Restore strict validation (`[248, 260]` and `validInnerCount == 5`). | [PlayerDataFinder.cpp](../src/scanner/PlayerDataFinder.cpp) |
+| **Corrupted Rune Data** | Rune scan succeeds quickly but displays wrong rune levels | Loosened dictionary validation or dropped dictionary key `0`. | Restore strict validation (`[253, 270]` and `validInnerCount == 5`). | [PlayerDataFinder.cpp](../src/scanner/PlayerDataFinder.cpp) |

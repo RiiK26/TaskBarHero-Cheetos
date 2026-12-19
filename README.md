@@ -114,7 +114,7 @@ When *TaskBarHero* receives an update on Steam, update the offsets and signature
 ./scripts/update --force --sync-fields
 ```
 
-For advanced update runbooks, see the [Update Workflow Documentation](.agents/workflows/update.md).
+For advanced update runbooks, see the [Update Skill Documentation](.agents/skills/update/SKILL.md).
 
 ---
 

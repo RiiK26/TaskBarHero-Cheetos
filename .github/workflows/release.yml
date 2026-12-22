@@ -84,7 +84,6 @@ jobs:
           mkdir -p "release_pkg/$FOLDER_NAME"
           cp build/TBH-Cheetos.exe "release_pkg/$FOLDER_NAME/"
           cp build/speedhack.dll "release_pkg/$FOLDER_NAME/"
-          cp scripts/launch.bat "release_pkg/$FOLDER_NAME/"
           cp scripts/launch_linux.sh "release_pkg/$FOLDER_NAME/"
           if [ -f build/README.txt ]; then
             cp build/README.txt "release_pkg/$FOLDER_NAME/"
@@ -92,7 +91,7 @@ jobs:
 
           chmod +x "release_pkg/$FOLDER_NAME/launch_linux.sh"
 
-          # Generate checksums inside package
+          # Generate checksums outside the package
           cd "release_pkg/$FOLDER_NAME"
           sha256sum * > ../../checksums.txt
           cd ../..
@@ -101,6 +100,9 @@ jobs:
           cd release_pkg
           zip -9 -r "../$ZIP_NAME" .
           cd ..
+
+          # Append archive checksum to standalone checksums.txt
+          sha256sum "$ZIP_NAME" >> checksums.txt
 
           ZIP_SIZE=$(ls -lh "$ZIP_NAME" | awk '{print $5}')
           ZIP_SHA=$(sha256sum "$ZIP_NAME" | awk '{print $1}')
@@ -187,21 +189,18 @@ jobs:
           # Update release title and notes
           gh release edit "$MAJOR_VERSION" --title "Cheetos $MAJOR_VERSION" --notes-file release_body.md
 
-          # Remove old assets to avoid obsolete versions cluttering the release
+          # Remove old zip assets to avoid obsolete versions cluttering the release
           OLD_ASSETS=$(gh release view "$MAJOR_VERSION" --json assets -q '.assets[].name' 2>/dev/null || echo "")
           for asset in $OLD_ASSETS; do
             if [[ "$asset" == *.zip ]] && [ "$asset" != "$ZIP_NAME" ]; then
               echo "Removing outdated asset: $asset"
               gh release delete-asset "$MAJOR_VERSION" "$asset" -y || true
-            elif [ "$asset" = "checksums.txt" ]; then
-              echo "Removing redundant checksums asset: $asset"
-              gh release delete-asset "$MAJOR_VERSION" "$asset" -y || true
             fi
           done
 
-          # Upload release package (checksums remain embedded in release notes)
-          echo "Uploading $ZIP_NAME to release $MAJOR_VERSION..."
-          gh release upload "$MAJOR_VERSION" "$ZIP_NAME" --clobber
+          # Upload release package and standalone checksums file
+          echo "Uploading $ZIP_NAME and checksums.txt to release $MAJOR_VERSION..."
+          gh release upload "$MAJOR_VERSION" "$ZIP_NAME" checksums.txt --clobber
 
           # Archive older major releases
           ALL_RELEASES=$(gh release list --limit 100 --json tagName -q '.[].tagName')

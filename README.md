@@ -91,11 +91,11 @@ cmake --build build --config Release
 Run the tool while **TaskBarHero** is actively running.
 
 ### Using Pre-compiled Release
-- **Windows:** Run `.\launch.bat` *(Run as Administrator)*
+- **Windows:** Right-click `TBH-Cheetos.exe` → **Run as Administrator**
 - **Linux / Steam Deck:** Run `./launch_linux.sh` *(Requires `protontricks`)*
 
 ### Using Source Build
-- **Windows:** `.\scripts\launch.bat`
+- **Windows:** Run `.\build\TBH-Cheetos.exe` as Administrator
 - **Linux / Steam Deck:** `./scripts/launch_linux.sh`
 
 ---

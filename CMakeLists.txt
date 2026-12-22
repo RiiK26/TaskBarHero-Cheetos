@@ -169,7 +169,6 @@ set(CPACK_GENERATOR "ZIP")
 
 install(TARGETS ${EXE_NAME} speedhack RUNTIME DESTINATION .)
 install(FILES
-    "${CMAKE_SOURCE_DIR}/scripts/launch.bat"
     "${CMAKE_BINARY_DIR}/README.txt"
     DESTINATION .
 )

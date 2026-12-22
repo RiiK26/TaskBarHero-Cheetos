@@ -6,7 +6,7 @@ HOW TO USE
 1. Start the game (TaskBarHero).
 2. Once the game is running, double-click the launch script for your operating system:
 
-   - WINDOWS: Double click `launch.bat` or directly run as administrator the @EXE_NAME@.exe
+   - WINDOWS:run as administrator the @EXE_NAME@.exe
      (It asks Administrator privileges to read the game's memory).
    - LINUX: Run `./launch_linux.sh` (Requires `protontricks` to be installed on your system).
 
@@ -14,8 +14,6 @@ HOW TO USE
 
 TROUBLESHOOTING
 ---------------
-- The tool isn't opening?
-  Make sure you extracted the ENTIRE .zip file into a normal folder first. Do not try to run the launch scripts from inside the Windows zip viewer.
 
 - Getting an error on Linux?
   Ensure `protontricks` is installed via your package manager or flatpak.

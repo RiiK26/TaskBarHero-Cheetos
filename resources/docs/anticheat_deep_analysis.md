@@ -1,10 +1,10 @@
 # Deep Technical Analysis: Anti-Cheat & Defense Architecture in TaskBarHero
 
-**Document ID:** DOC-ANALYSIS-2026-ACTK  
-**Target Application:** *TaskBarHero* (Steam AppID: `3678970`)  
-**Engine:** Unity 6000.0.72f1, x86_64 IL2CPP  
-**Anti-Cheat Framework:** CodeStage Anti-Cheat Toolkit (ACTk) v6.8.0 + Custom In-Game Guards + The Backend (BACKND) BaaS Security  
-**Status:** Documented & Reverse-Engineered  
+**Document ID:** DOC-ANALYSIS-2026-ACTK
+**Target Application:** *TaskBarHero* (Steam AppID: `3678970`)
+**Engine:** Unity 6000.0.72f1, x86_64 IL2CPP
+**Anti-Cheat Framework:** CodeStage Anti-Cheat Toolkit (ACTk) v6.8.0 + Custom In-Game Guards + The Backend (BACKND) BaaS Security
+**Status:** Documented & Reverse-Engineered
 
 ---
 
@@ -123,16 +123,16 @@ class ObscuredString
 };
 ```
 
-### 2.2 Integrity Hash Algorithms
+### 2.2 Cipher & Integrity Hash Algorithms (ACTk v6.8.0 / TaskBarHero v1.4+)
 
-ACTk calculates the hash directly based on the .NET `GetHashCode()` algorithms:
+In TaskBarHero v1.4+ (ACTk v6.8.0, implemented in `src/core/ObscuredTypes.h`), `ObscuredInt` and `ObscuredFloat` use upgraded ciphers and a modified 32-bit FNV-1a integrity hash (`init = 0x811C9DC6`, `prime = 0x01000192`, `final |= 1` over the 4 value bytes), while `ObscuredLong` / `ObscuredDouble` retain XOR + .NET `GetHashCode()` hashing:
 
-| Type | Hash Computation Algorithm |
-| :--- | :--- |
-| **`ObscuredInt`** | `hash = value;` |
-| **`ObscuredLong`** | `hash = (int32_t)(value ^ (value >> 32));` |
-| **`ObscuredFloat`** | `int32_t bits = *(int32_t*)&value; hash = (value == 0.0f) ? 0 : bits;` |
-| **`ObscuredDouble`** | `int64_t bits = *(int64_t*)&value; hash = (value == 0.0) ? 0 : (int32_t)(bits ^ (bits >> 32));` |
+| Type | Cipher | Integrity Hash Algorithm |
+| :--- | :--- | :--- |
+| **`ObscuredInt`** | `hidden = (plain ^ key) + key` | Modified FNV-1a 32-bit over 4 value bytes (`\|= 1`) |
+| **`ObscuredFloat`** | `hidden = SwapBytes1And2(bits ^ key)` | Modified FNV-1a 32-bit over IEEE-754 `bits` (`\|= 1`) |
+| **`ObscuredLong`** | `hidden = plain ^ key` | `(int32_t)(value ^ (value >> 32))` |
+| **`ObscuredDouble`** | `hidden = bits ^ key` | `(value == 0.0) ? 0 : (int32_t)(bits ^ (bits >> 32))` |
 
 ### 2.3 The Honeypot Architecture (`fakeValue`)
 

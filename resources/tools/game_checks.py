@@ -3,6 +3,7 @@
 Pre-flight and runtime-invariant verification checks:
 - dump.cs freshness relative to GameAssembly.dll
 - RuneInfoData unique RuneKey count vs PlayerDataFinder.cpp range
+  (supports both unpacked sharedassets0.assets and UnityFS data.unity3d)
 - Cube_GetLevel bytecode extraction compatibility for CubeLevelEditor.cpp
 """
 
@@ -11,6 +12,142 @@ import re
 import struct
 
 from config_store import DUMP_FILE, GREEN, NC, PLAYER_FINDER_CPP, RED, YELLOW
+
+
+def _lz4_decompress_block(src, out_len):
+    try:
+        import lz4.block
+
+        return lz4.block.decompress(src, uncompressed_size=out_len)
+    except ImportError:
+        pass
+
+    out = bytearray()
+    i = 0
+    n = len(src)
+    while i < n and len(out) < out_len:
+        token = src[i]
+        i += 1
+        lit_len = token >> 4
+        if lit_len == 15:
+            while True:
+                b = src[i]
+                i += 1
+                lit_len += b
+                if b != 255:
+                    break
+        out.extend(src[i : i + lit_len])
+        i += lit_len
+        if i >= n or len(out) >= out_len:
+            break
+        offset = src[i] | (src[i + 1] << 8)
+        i += 2
+        match_len = (token & 0x0F) + 4
+        if match_len == 19:
+            while True:
+                b = src[i]
+                i += 1
+                match_len += b
+                if b != 255:
+                    break
+        start = len(out) - offset
+        for k in range(match_len):
+            out.append(out[start + k])
+    return bytes(out)
+
+
+def _read_sharedassets0(game_dir):
+    """Read sharedassets0.assets directly or extract it from UnityFS data.unity3d."""
+    data_dir = os.path.join(game_dir, "TaskBarHero_Data")
+    unpacked = os.path.join(data_dir, "sharedassets0.assets")
+    if os.path.exists(unpacked):
+        with open(unpacked, "rb") as f:
+            return f.read()
+
+    bundle_path = os.path.join(data_dir, "data.unity3d")
+    if not os.path.exists(bundle_path):
+        return None
+
+    with open(bundle_path, "rb") as f:
+        data = f.read()
+
+    pos = 0
+
+    def read_cstr():
+        nonlocal pos
+        end = data.index(b"\x00", pos)
+        val = data[pos:end].decode("utf-8", errors="ignore")
+        pos = end + 1
+        return val
+
+    if read_cstr() != "UnityFS":
+        return None
+    fmt_ver = struct.unpack_from(">I", data, pos)[0]
+    pos += 4
+    read_cstr()  # player version
+    read_cstr()  # engine version
+    _, comp_info_sz, uncomp_info_sz, flags = struct.unpack_from(">QIII", data, pos)
+    pos += 20
+
+    if fmt_ver >= 7:
+        pos = (pos + 15) & ~15
+
+    if flags & 0x80:
+        info_raw = data[len(data) - comp_info_sz :]
+        blocks_start = pos
+    else:
+        info_raw = data[pos : pos + comp_info_sz]
+        blocks_start = pos + comp_info_sz
+        if flags & 0x200:
+            blocks_start = (blocks_start + 15) & ~15
+
+    comp_type = flags & 0x3F
+    if comp_type in (2, 3):
+        info = _lz4_decompress_block(info_raw, uncomp_info_sz)
+    elif comp_type == 0:
+        info = info_raw
+    else:
+        return None
+
+    ipos = 16  # skip 16-byte hash
+    blk_cnt = struct.unpack_from(">I", info, ipos)[0]
+    ipos += 4
+    blocks = []
+    for _ in range(blk_cnt):
+        us, cs, bf = struct.unpack_from(">IIH", info, ipos)
+        ipos += 10
+        blocks.append((us, cs, bf))
+
+    node_cnt = struct.unpack_from(">I", info, ipos)[0]
+    ipos += 4
+    target = None
+    for _ in range(node_cnt):
+        noff, nsz, _ = struct.unpack_from(">QQI", info, ipos)
+        ipos += 20
+        nend = info.index(b"\x00", ipos)
+        nname = info[ipos:nend].decode("utf-8", errors="ignore")
+        ipos = nend + 1
+        if nname == "sharedassets0.assets":
+            target = (noff, nsz)
+
+    if not target:
+        return None
+
+    noff, nsz = target
+    cur_u = 0
+    cur_c = blocks_start
+    chunks = []
+    for us, cs, bf in blocks:
+        if cur_u + us > noff and cur_u < noff + nsz:
+            braw = data[cur_c : cur_c + cs]
+            bc = bf & 0x3F
+            dec = _lz4_decompress_block(braw, us) if bc in (2, 3) else braw
+            s0 = max(0, noff - cur_u)
+            s1 = min(us, noff + nsz - cur_u)
+            chunks.append(dec[s0:s1])
+        cur_u += us
+        cur_c += cs
+    return b"".join(chunks)
 
 
 def check_dump_freshness(dll_path, dump_path=DUMP_FILE):
@@ -33,13 +170,14 @@ def check_dump_freshness(dll_path, dump_path=DUMP_FILE):
 
 
 def check_rune_count_invariant(game_dir, player_finder_cpp=PLAYER_FINDER_CPP):
-    assets_path = os.path.join(game_dir, "TaskBarHero_Data", "sharedassets0.assets")
-    if not os.path.exists(assets_path) or not os.path.exists(player_finder_cpp):
+    if not os.path.exists(player_finder_cpp):
         return True
 
     try:
-        with open(assets_path, "rb") as f:
-            sa0 = f.read()
+        sa0 = _read_sharedassets0(game_dir)
+        if not sa0:
+            return True
+
         idx = sa0.find(b"RuneKey,")
         if idx == -1:
             return True

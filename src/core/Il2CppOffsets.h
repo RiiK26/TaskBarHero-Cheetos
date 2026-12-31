@@ -116,9 +116,9 @@ struct CubeLevelSaveDataOffsets
 // Runtime zt.Cube static_fields layout (resolved via Cube_GetLevel / zt.Cube.lep)
 struct CubeStaticOffsets
 {
-  static constexpr int32_t CubeLevel    = 0x268;  // @[CubeStaticFields.CubeLevel] [UNCHANGED]
-  static constexpr int32_t CubeExp      = 0x278;  // @[CubeStaticFields.CubeExp] [UNCHANGED]
-  static constexpr int32_t MaxCubeLevel = 0x2C4;  // @[CubeStaticFields.MaxCubeLevel] [UNCHANGED]
+  static constexpr int32_t CubeLevel    = 0x270;  // @[CubeStaticFields.CubeLevel] [CHANGED]
+  static constexpr int32_t CubeExp      = 0x280;  // @[CubeStaticFields.CubeExp] [CHANGED]
+  static constexpr int32_t MaxCubeLevel = 0x2CC;  // @[CubeStaticFields.MaxCubeLevel] [CHANGED]
 };
 
 // CubeRecipeSaveData (TypeDefIndex: 1337)

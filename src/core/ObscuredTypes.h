@@ -120,7 +120,7 @@ inline uint32_t SwapObscuredFloatBytes(uint32_t v)
   return (v & 0xFF0000FFu) | ((v & 0x00FF0000u) >> 8) | ((v & 0x0000FF00u) << 8);
 }
 
-// .NET Int64.GetHashCode(): return (int)(value ^ (value >> 32));
+// Matches .NET Int64.GetHashCode() by XORing the upper and lower 32-bit halves
 inline int32_t ComputeObscuredLongHash(int64_t value) { return (int32_t) (value ^ (value >> 32)); }
 
 // ObscuredInt hash (v1.4.0 ACTk FNV-1a)
